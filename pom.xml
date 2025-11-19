@@ -17,7 +17,6 @@
         <module>ingestion-service</module>
         <module>stream-processor-service</module>
         <module>query-service</module>
-        <module>libs/common-dto</module>
     </modules>
 
     <properties>

@@ -1,0 +1,101 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stream-processor-service
+  namespace: omnitrace
+  labels:
+    app: stream-processor-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: stream-processor-service
+  template:
+    metadata:
+      labels:
+        app: stream-processor-service
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+        prometheus.io/path: "/actuator/prometheus"
+    spec:
+      containers:
+        - name: stream-processor-service
+          image: omnitrace/stream-processor-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
+          env:
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: omnitrace-config
+                  key: KAFKA_BOOTSTRAP_SERVERS
+            - name: SPRING_DATA_ELASTICSEARCH_URIS
+              valueFrom:
+                configMapKeyRef:
+                  name: omnitrace-config
+                  key: ELASTICSEARCH_HOST
+            - name: SPRING_REDIS_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: omnitrace-config
+                  key: REDIS_HOST
+            - name: SPRING_REDIS_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: omnitrace-config
+                  key: REDIS_PORT
+            - name: SERVER_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: omnitrace-config
+                  key: APPLICATION_PROCESSOR_PORT
+            - name: SPRING_PROFILES_ACTIVE
+              valueFrom:
+                configMapKeyRef:
+                  name: omnitrace-config
+                  key: SPRING_PROFILES_ACTIVE
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "1Gi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            initialDelaySeconds: 90
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            initialDelaySeconds: 60
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: stream-processor-service
+  namespace: omnitrace
+spec:
+  selector:
+    app: stream-processor-service
+  ports:
+    - port: 8081
+      targetPort: 8081
+  clusterIP: None
